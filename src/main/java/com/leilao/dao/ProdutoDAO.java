@@ -5,6 +5,8 @@ import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 
+
+// Commit #1 e #2: Implementadas operacoes de venda e listagem de produtos vendidos
 public class ProdutoDAO {
     private Connection connection;
     

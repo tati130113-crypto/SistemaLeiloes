@@ -1,5 +1,5 @@
 package com.leilao.view;
-
+// Commit #3 e #4: Implementada venda de produtos e navegacao para consulta de vendas
 import com.leilao.dao.ProdutoDAO;
 import com.leilao.model.Produto;
 import javax.swing.*;

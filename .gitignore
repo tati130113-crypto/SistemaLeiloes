@@ -1,0 +1,7 @@
+target/
+*.class
+*.log
+*.mv.db
+*.trace.db
+nbproject/
+.DS_Store

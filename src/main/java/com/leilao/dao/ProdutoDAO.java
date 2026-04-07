@@ -1,84 +1,24 @@
 package com.leilao.dao;
 
+import com.leilao.database.DatabaseConfig;
 import com.leilao.model.Produto;
 import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 
-
-// Commit #1 e #2: Implementadas operacoes de venda e listagem de produtos vendidos
 public class ProdutoDAO {
     private Connection connection;
     
     public ProdutoDAO() {
-        try {
-            Class.forName("org.h2.Driver");
-            connection = DriverManager.getConnection("jdbc:h2:mem:leiloesdb;DB_CLOSE_DELAY=-1", "sa", "");
-            criarTabela();
-            System.out.println("Banco de dados conectado com sucesso!");
-        } catch (ClassNotFoundException | SQLException e) {
-            System.err.println("Erro ao conectar ao banco: " + e.getMessage());
-            e.printStackTrace();
-        }
-    }
-    
-    private void criarTabela() {
-        String sql = "CREATE TABLE IF NOT EXISTS produtos (" +
-                     "id INT AUTO_INCREMENT PRIMARY KEY, " +
-                     "nome VARCHAR(100) NOT NULL, " +
-                     "valor DECIMAL(10,2) NOT NULL, " +
-                     "status VARCHAR(20) DEFAULT 'A VENDA')";
-        try (Statement stmt = connection.createStatement()) {
-            stmt.execute(sql);
-            System.out.println("Tabela criada com sucesso!");
-            inserirProdutosExemplo();
-        } catch (SQLException e) {
-            System.err.println("Erro ao criar tabela: " + e.getMessage());
-        }
-    }
-    
-    private void inserirProdutosExemplo() {
-        try {
-            Statement stmt = connection.createStatement();
-            ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM produtos");
-            rs.next();
-            int count = rs.getInt(1);
-            
-            if (count == 0) {
-                String insertSql = "INSERT INTO produtos (nome, valor, status) VALUES (?, ?, ?)";
-                PreparedStatement pstmt = connection.prepareStatement(insertSql);
-                
-                pstmt.setString(1, "Notebook Dell");
-                pstmt.setDouble(2, 2500.00);
-                pstmt.setString(3, "A VENDA");
-                pstmt.executeUpdate();
-                
-                pstmt.setString(1, "iPhone 13");
-                pstmt.setDouble(2, 3500.00);
-                pstmt.setString(3, "A VENDA");
-                pstmt.executeUpdate();
-                
-                pstmt.setString(1, "Monitor Samsung");
-                pstmt.setDouble(2, 800.00);
-                pstmt.setString(3, "VENDIDO");
-                pstmt.executeUpdate();
-                
-                System.out.println("Produtos exemplo inseridos!");
-            }
-        } catch (SQLException e) {
-            System.err.println("Erro ao inserir exemplos: " + e.getMessage());
-        }
+        this.connection = DatabaseConfig.getConnection();
     }
     
     public boolean cadastrarProduto(Produto produto) {
-        if (connection == null) return false;
-        
-        String sql = "INSERT INTO produtos (nome, valor, status) VALUES (?, ?, ?)";
+        String sql = "INSERT INTO produtos (nome, valor, status) VALUES (?, ?, 'A VENDA')";
         
         try (PreparedStatement pstmt = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             pstmt.setString(1, produto.getNome());
             pstmt.setDouble(2, produto.getValor());
-            pstmt.setString(3, "A VENDA");
             
             int affectedRows = pstmt.executeUpdate();
             
@@ -87,32 +27,36 @@ public class ProdutoDAO {
                 if (rs.next()) {
                     produto.setId(rs.getInt(1));
                 }
+                System.out.println("✅ Produto cadastrado: " + produto.getNome());
                 return true;
             }
         } catch (SQLException e) {
-            System.err.println("Erro ao cadastrar: " + e.getMessage());
+            System.err.println("❌ Erro ao cadastrar produto: " + e.getMessage());
         }
         return false;
     }
     
     public boolean venderProduto(int id) {
-        if (connection == null) return false;
-        
         String sql = "UPDATE produtos SET status = 'VENDIDO' WHERE id = ? AND status = 'A VENDA'";
         
         try (PreparedStatement pstmt = connection.prepareStatement(sql)) {
             pstmt.setInt(1, id);
-            return pstmt.executeUpdate() > 0;
+            int rowsAffected = pstmt.executeUpdate();
+            if (rowsAffected > 0) {
+                System.out.println("✅ Produto ID " + id + " vendido com sucesso!");
+                return true;
+            } else {
+                System.out.println("⚠️ Produto ID " + id + " não encontrado ou já vendido");
+                return false;
+            }
         } catch (SQLException e) {
-            System.err.println("Erro ao vender: " + e.getMessage());
+            System.err.println("❌ Erro ao vender produto: " + e.getMessage());
             return false;
         }
     }
     
     public List<Produto> listarProdutosVendidos() {
         List<Produto> produtosVendidos = new ArrayList<>();
-        if (connection == null) return produtosVendidos;
-        
         String sql = "SELECT * FROM produtos WHERE status = 'VENDIDO' ORDER BY id DESC";
         
         try (Statement stmt = connection.createStatement();
@@ -126,16 +70,15 @@ public class ProdutoDAO {
                 p.setStatus(rs.getString("status"));
                 produtosVendidos.add(p);
             }
+            System.out.println("📊 Total de produtos vendidos: " + produtosVendidos.size());
         } catch (SQLException e) {
-            System.err.println("Erro ao listar vendidos: " + e.getMessage());
+            System.err.println("❌ Erro ao listar produtos vendidos: " + e.getMessage());
         }
         return produtosVendidos;
     }
     
     public List<Produto> listarTodosProdutos() {
         List<Produto> produtos = new ArrayList<>();
-        if (connection == null) return produtos;
-        
         String sql = "SELECT * FROM produtos ORDER BY id DESC";
         
         try (Statement stmt = connection.createStatement();
@@ -149,15 +92,14 @@ public class ProdutoDAO {
                 p.setStatus(rs.getString("status"));
                 produtos.add(p);
             }
+            System.out.println("📊 Total de produtos no sistema: " + produtos.size());
         } catch (SQLException e) {
-            System.err.println("Erro ao listar todos: " + e.getMessage());
+            System.err.println("❌ Erro ao listar produtos: " + e.getMessage());
         }
         return produtos;
     }
     
     public Produto buscarProdutoPorId(int id) {
-        if (connection == null) return null;
-        
         String sql = "SELECT * FROM produtos WHERE id = ?";
         
         try (PreparedStatement pstmt = connection.prepareStatement(sql)) {
@@ -173,14 +115,12 @@ public class ProdutoDAO {
                 return p;
             }
         } catch (SQLException e) {
-            System.err.println("Erro ao buscar: " + e.getMessage());
+            System.err.println("❌ Erro ao buscar produto: " + e.getMessage());
         }
         return null;
     }
     
     public int contarProdutosPorStatus(String status) {
-        if (connection == null) return 0;
-        
         String sql = "SELECT COUNT(*) FROM produtos WHERE status = ?";
         
         try (PreparedStatement pstmt = connection.prepareStatement(sql)) {
@@ -190,7 +130,21 @@ public class ProdutoDAO {
                 return rs.getInt(1);
             }
         } catch (SQLException e) {
-            System.err.println("Erro ao contar: " + e.getMessage());
+            System.err.println("❌ Erro ao contar produtos: " + e.getMessage());
+        }
+        return 0;
+    }
+    
+    public double somarValorVendas() {
+        String sql = "SELECT SUM(valor) FROM produtos WHERE status = 'VENDIDO'";
+        
+        try (Statement stmt = connection.createStatement();
+             ResultSet rs = stmt.executeQuery(sql)) {
+            if (rs.next()) {
+                return rs.getDouble(1);
+            }
+        } catch (SQLException e) {
+            System.err.println("❌ Erro ao somar vendas: " + e.getMessage());
         }
         return 0;
     }
